@@ -40,8 +40,8 @@ coll(){const f=cf,L=S.cards.filter(c=>f==='all'||f===c.type||(f==='sel'&&S.sel.i
  return`<h2>MY SPECIAL PLAYER COLLECTION</h2><div class="stats">${[['Epic',ep],['Big Time',bt],['Total',S.cards.length],['In Box',S.sel.length],['Obtained',og],['Not Obtained',S.cards.length-og]].map(([l,v])=>`<div class="stat"><b>${v}</b><small>${l}</small></div>`).join('')}</div>
  <div class="row" style="margin:10px 0"><button class="btn" data-a="edit" data-id="">+ ADD CARD</button></div>
  ${chips([['all','All'],['epic','Epic Only'],['bigtime','Big Time Only'],['sel','Selected for Box'],['got','Obtained'],['not','Not Obtained']],f,'cf')}${sec('epic')}${sec('bigtime')}`},
-hist(){const L=S.hist.filter(h=>hf==='all'||(hf==='sp'?h.type!=='normal':h.type==='normal'));
- return`<h2>DRAW HISTORY (${S.hist.length})</h2>${chips([['all','All'],['sp','Epic / Big Time'],['n','Normal']],hf,'hf')}<div class="hg">${L.map(h=>h.type==='normal'?`<div class="h"><b>#${h.n}</b>Normal</div>`:`<div class="h ${h.type}"><b>#${h.n}</b>${esc(h.name)}<br>${esc(h.ovr)}<br>${TL[h.type]}</div>`).join('')||'<div class="dim">No draws yet</div>'}</div>`},
+hist(){const n=S.hist.length,L=S.hist.filter(h=>hf==='all'||(hf==='sp'?h.type!=='normal':h.type==='normal'));
+ return`<div class="hh"><h2>DRAW HISTORY (${n})</h2><button class="btn s dg" data-a="resetHist" ${n?'':'disabled'}>RESET DRAW HISTORY</button></div>`+(n?`${chips([['all','All'],['sp','Epic / Big Time'],['n','Normal']],hf,'hf')}<div class="hg">${L.map(h=>h.type==='normal'?`<div class="h"><b>#${h.n}</b>Normal</div>`:`<div class="h ${h.type}"><b>#${h.n}</b>${esc(h.name)}<br>${esc(h.ovr)}<br>${TL[h.type]}</div>`).join('')||'<div class="dim">No draws match this filter</div>'}</div>`:`<div class="p dim" style="text-align:center;padding:22px 12px">No draw history available yet. Start drawing to see your results here.</div>`)},
 box(){const act=S.cards.filter(c=>c.active);
  return`<h2>BOX SETTINGS</h2><div class="p"><label>Box name</label><input data-b="dn" value="${esc(S.dn)}"><label>Total players in box</label><input type="number" min="1" data-b="dt" value="${S.dt}">
  <label>Special cards selected: ${S.sel.length} (select in Collection → ADD TO BOX, or tap here)</label>
@@ -61,7 +61,7 @@ settings(){return`<h2>SETTINGS</h2><div class="p"><div class="row"><label style=
 const NAV=[['home','🏠','HOME'],['draw','📦','DRAW'],['coll','🃏','CARDS'],['hist','📜','HISTORY'],['box','⚙','BOX'],['odds','📊','ODDS']];
 function render(){$('#app').innerHTML=(V[S.view]||V.home)();$('#nav').innerHTML=NAV.map(([v,i,l])=>`<button class="${S.view===v?'on':''}" data-a="go" data-id="${v}"><i>${i}</i>${l}</button>`).join('')}
 const ov=h=>{const o=$('#ov');o.innerHTML=h;o.classList.add('on')},close=()=>$('#ov').classList.remove('on');
-const dlg=(msg,fn)=>{ov(`<div class="modal">${esc(msg)}<div class="row" style="margin-top:12px"><button class="btn r" id="yes">Confirm</button><button class="btn g" data-a="close">Cancel</button></div></div>`);$('#yes').onclick=()=>{close();fn()}};
+const dlg=(msg,fn,title,yes,no)=>{ov(`<div class="modal" role="dialog" aria-modal="true">${title?`<h3 class="mt">${esc(title)}</h3>`:''}<div>${esc(msg)}</div><div class="row" style="margin-top:14px"><button class="btn g" data-a="close">${esc(no||'Cancel')}</button><button class="btn r" id="yes">${esc(yes||'Confirm')}</button></div></div>`);$('#yes').onclick=()=>{close();fn()}};
 
 function form(id){const c=S.cards.find(x=>x.id===id)||{type:'epic',active:true};tmpImg=c.img||'';
  ov(`<div class="modal"><h2 style="margin-top:0">${id?'EDIT':'ADD'} CARD</h2>
@@ -97,15 +97,16 @@ const A={
  del(id){dlg('Delete this card? Draw History is kept.',()=>{S.cards=S.cards.filter(x=>x.id!==id);S.sel=S.sel.filter(x=>x!==id);save();render()})},
  apply(){const sel=S.cards.filter(c=>S.sel.includes(c.id)&&c.active),t=Math.floor(+S.dt);
   if(!(t>=1))return toast('Enter a valid box size');if(sel.length>t)return toast('Box smaller than selected cards');
-  const go=()=>{S.box={name:S.dn||'Box',size:t,pool:[...sel.map(c=>({k:'s',snap:snap(c)})),...Array.from({length:t-sel.length},()=>({k:'n'}))]};save();toast('Box ready');A.go('draw')};
+  const go=()=>{S.box={name:S.dn||'Box',size:t,orig:sel.map(c=>c.id),pool:[...sel.map(c=>({k:'s',snap:snap(c)})),...Array.from({length:t-sel.length},()=>({k:'n'}))]};save();toast('Box ready');A.go('draw')};
   S.box&&S.box.pool.length?dlg('Replace the current box?',go):go()},
  saveBox(){S.boxes.push({id:uid(),name:S.dn||'Box',total:+S.dt,sel:[...S.sel]});save();render()},
  loadBox(id){const b=S.boxes.find(x=>x.id===id);S.dn=b.name;S.dt=b.total;S.sel=b.sel.filter(x=>S.cards.some(c=>c.id===x));save();render()},
  delBox(id){dlg('Delete saved box config?',()=>{S.boxes=S.boxes.filter(x=>x.id!==id);save();render()})},
- resetBox(){if(!S.box)return;dlg('Rebuild the current box from its original settings? History is kept.',()=>{const sp=S.box.pool.filter(p=>p.k==='s').map(p=>p.snap.cardId),all=S.hist.filter(h=>h.box===S.box.name&&h.cardId).map(h=>h.cardId);
+ resetBox(){if(!S.box)return;dlg('Rebuild the current box from its original settings? History is kept.',()=>{const sp=S.box.pool.filter(p=>p.k==='s').map(p=>p.snap.cardId),all=S.box.orig||S.hist.filter(h=>h.box===S.box.name&&h.cardId).map(h=>h.cardId);
   const ids=[...new Set([...sp,...all])].filter(x=>S.cards.some(c=>c.id===x));const sel=S.cards.filter(c=>ids.includes(c.id));
   S.box.pool=[...sel.map(c=>({k:'s',snap:snap(c)})),...Array.from({length:Math.max(0,S.box.size-sel.length)},()=>({k:'n'}))];save();render()})},
  resetAll(){dlg('Erase ALL data?',()=>{localStorage.removeItem(K);location.reload()})},
+ resetHist(){if(!S.hist.length)return;dlg('Are you sure you want to permanently delete all your draw history? This action cannot be undone.',()=>{S.hist=[];hf='all';save();render();toast('Draw history has been successfully reset!')},'Reset Draw History?','Yes, Reset History','Cancel')},
  anim(){S.anim=!S.anim;save();render()},
  backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='gamingmeraz-backup.json';a.click()}
 };

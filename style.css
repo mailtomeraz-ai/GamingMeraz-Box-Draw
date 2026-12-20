@@ -50,3 +50,7 @@ label{font-size:11px;color:#8fa3d6}
 @keyframes float{50%{transform:translateY(-8px)}}@keyframes shake{25%{transform:rotate(-8deg) scale(1.1)}75%{transform:rotate(8deg) scale(1.1)}}
 #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--gold);color:#1a1200;padding:8px 14px;border-radius:20px;z-index:30;display:none;font-weight:800}
 .dim{color:#8fa3d6;font-size:12px}
+.hh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.hh h2{margin:14px 0 8px}
+.btn.dg{background:#e5484d1a;color:#ff8f93;border:1px solid #e5484d77;box-shadow:none;font-weight:800}.btn.dg:active{background:#e5484d33}
+.modal h3.mt{font:900 17px system-ui;margin-bottom:8px;color:#fff}.modal .row{justify-content:flex-end}
+@media(max-width:480px){.hh .dg{width:100%;padding:10px}.modal .row>.btn{flex:1}}
