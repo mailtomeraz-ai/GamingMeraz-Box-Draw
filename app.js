@@ -81,28 +81,37 @@ function doDraw(n){const b=S.box;n=Math.min(n,b.pool.length);const res=[];
  for(let i=0;i<n;i++){const it=b.pool.splice(rnd(b.pool.length),1)[0];const e=it.k==='s'?{...it.snap}:{type:'normal'};e.n=S.hist.length+1;e.box=b.name;S.hist.push(e);res.push(e)}
  save();reveal(res)}
 /* ---------- Cinematic rarity reveal (Epic / Big Time videos) ---------- */
-const RV_SRC={bigtime:'assets/videos/bigtime.mp4',epic:'assets/videos/epic.mp4'};
+const RV_SRC={bigtime:'bigtime.mp4',epic:'epic.mp4'};   /* relative to index.html (repo root) - works on GitHub Pages project sites */
 const rarityVideo=t=>RV_SRC[t]||null;           /* rarity comes from the card's stored type */
-let rvEl=null,rvTok=0,rvT=[],rvSkip=null,rvMuted=false;
+let rvEl=null,rvTok=0,rvSkip=null,rvMuted=false;
+const RV_EVT=['onended','onerror','onplaying','onprogress','onloadeddata','oncanplay','ontimeupdate'];
 function rvInit(){if(rvEl)return;const d=document.createElement('div');d.id='rv';
  d.innerHTML='<video playsinline webkit-playsinline preload="auto" disablepictureinpicture controlslist="nodownload noremoteplayback"></video><div class="rv-load"><i></i>LOADING</div><button class="btn g s rv-mute" aria-label="Sound"></button><button class="btn rv-skip">SKIP ANIMATION</button>';
  document.body.appendChild(d);rvEl=d;
  d.querySelector('.rv-skip').onclick=()=>skipRevealAnimation();
  d.querySelector('.rv-mute').onclick=()=>{rvMuted=!rvMuted;d.querySelector('video').muted=rvMuted;rvBtn()};
- addEventListener('keydown',e=>{if(rvEl.classList.contains('on')&&(e.key==='Escape'||e.key==='Enter'||e.key===' ')){e.preventDefault();skipRevealAnimation()}})}
+ addEventListener('keydown',e=>{if(rvEl.classList.contains('on')&&(e.key==='Escape'||e.key==='Enter'||e.key===' ')){e.preventDefault();skipRevealAnimation()}});
+ /* if the OS pauses the video (app switched away / call), resume it when the page is visible again */
+ document.addEventListener('visibilitychange',()=>{const v=rvEl.querySelector('video');if(rvSkip&&!document.hidden&&v.paused&&!v.ended){const p=v.play();p&&p.catch&&p.catch(()=>{})}})}
 const rvBtn=()=>{rvEl.querySelector('.rv-mute').textContent=rvMuted?'🔇':'🔊'};
-function resetRevealVideo(){rvTok++;rvT.forEach(clearTimeout);rvT=[];rvSkip=null;if(!rvEl)return;
- const v=rvEl.querySelector('video');v.onended=v.onerror=v.onplaying=null;try{v.pause()}catch(e){}
+function resetRevealVideo(){rvTok++;rvSkip=null;if(!rvEl)return;
+ const v=rvEl.querySelector('video');RV_EVT.forEach(n=>v[n]=null);try{v.pause()}catch(e){}
  v.removeAttribute('src');try{v.load()}catch(e){}rvEl.classList.remove('on','ld')}
 function skipRevealAnimation(){if(rvSkip)rvSkip()}
+/* Stage 1 = video only (no card exists in the page). Stage 2 = done(), which reveals the stored player object p.
+   Completion is decided ONLY by the video's 'ended' event (or Skip). The 15s guard below is a failure safety net:
+   it is re-armed by every progress/timeupdate event, so it can never fire during healthy playback. */
 function playRarityReveal(p,done){const src=rarityVideo(p.type);if(!src)return done();
- rvInit();resetRevealVideo();const tok=rvTok,v=rvEl.querySelector('video');let fin=false;
- const end=()=>{if(fin||tok!==rvTok)return;fin=true;rvT.forEach(clearTimeout);rvT=[];rvSkip=null;
-  v.onended=v.onerror=v.onplaying=null;try{v.pause()}catch(e){}rvEl.classList.remove('on','ld');
+ rvInit();resetRevealVideo();const tok=rvTok,v=rvEl.querySelector('video');let fin=false,g=0;
+ const ovl=$('#ov');ovl.innerHTML='';ovl.classList.add('on');      /* nothing from a previous card can show under the video */
+ const end=()=>{if(fin||tok!==rvTok)return;fin=true;clearTimeout(g);rvSkip=null;
+  RV_EVT.forEach(n=>v[n]=null);try{v.pause()}catch(e){}rvEl.classList.remove('on','ld');
   done();setTimeout(()=>{if(tok===rvTok){v.removeAttribute('src');try{v.load()}catch(e){}}},450)};
+ const arm=()=>{if(fin||tok!==rvTok)return;clearTimeout(g);g=setTimeout(end,15000)};
  rvSkip=end;rvBtn();v.muted=rvMuted;rvEl.classList.add('on','ld');
- v.onplaying=()=>{if(tok!==rvTok)return;rvEl.classList.remove('ld');rvT.forEach(clearTimeout);rvT=[setTimeout(end,((v.duration||15)+3)*1000)]};
- v.onended=end;v.onerror=end;rvT.push(setTimeout(end,12000));      /* load failure / too slow -> straight to the card */
+ v.onprogress=v.onloadeddata=v.oncanplay=v.ontimeupdate=arm;
+ v.onplaying=()=>{if(tok!==rvTok)return;rvEl.classList.remove('ld');arm()};
+ v.onended=end;v.onerror=end;arm();
  v.src=src;try{v.currentTime=0}catch(e){}v.load();
  const pr=v.play();if(pr&&pr.catch)pr.catch(err=>{if(tok!==rvTok)return;
   if(err&&err.name==='NotAllowedError'&&!v.muted){v.muted=true;rvMuted=true;rvBtn();const p2=v.play();p2&&p2.catch&&p2.catch(end)}else end()})}
