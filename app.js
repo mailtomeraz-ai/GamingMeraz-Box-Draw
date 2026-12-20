@@ -10,7 +10,7 @@ const TL={epic:'EPIC',bigtime:'BIG TIME',normal:'NORMAL'};
 if((navigator.hardwareConcurrency||4)<=2)document.body.classList.add('lite');
 function rnd(n){const lim=Math.floor(4294967296/n)*n;let x;do{x=crypto.getRandomValues(new Uint32Array(1))[0]}while(x>=lim);return x%n}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2200)}
-const snap=c=>({cardId:c.id,name:c.name,ovr:c.ovr,type:c.type,img:c.img,pos:c.pos});
+const snap=c=>({cardId:c.id,name:c.name,ovr:c.ovr,type:c.type,img:c.img,pos:c.pos,club:c.club,country:c.country});
 const obt=id=>S.hist.find(h=>h.cardId===id);
 const cardH=(o,locked)=>`<div class="card ${o.type} ${locked?'locked':''}"><div class="ovr">${esc(o.ovr)}<small>${esc(o.pos)}</small></div><div class="ph">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:'⚽'}</div><div class="nm">${esc(o.name)}</div><div class="bd">${TL[o.type]}</div></div>`;
 const pool=()=>S.box?S.box.pool:[];
@@ -80,12 +80,41 @@ function form(id){const c=S.cards.find(x=>x.id===id)||{type:'epic',active:true};
 function doDraw(n){const b=S.box;n=Math.min(n,b.pool.length);const res=[];
  for(let i=0;i<n;i++){const it=b.pool.splice(rnd(b.pool.length),1)[0];const e=it.k==='s'?{...it.snap}:{type:'normal'};e.n=S.hist.length+1;e.box=b.name;S.hist.push(e);res.push(e)}
  save();reveal(res)}
+/* ---------- Cinematic rarity reveal (Epic / Big Time videos) ---------- */
+const RV_SRC={bigtime:'assets/videos/bigtime.mp4',epic:'assets/videos/epic.mp4'};
+const rarityVideo=t=>RV_SRC[t]||null;           /* rarity comes from the card's stored type */
+let rvEl=null,rvTok=0,rvT=[],rvSkip=null,rvMuted=false;
+function rvInit(){if(rvEl)return;const d=document.createElement('div');d.id='rv';
+ d.innerHTML='<video playsinline webkit-playsinline preload="auto" disablepictureinpicture controlslist="nodownload noremoteplayback"></video><div class="rv-load"><i></i>LOADING</div><button class="btn g s rv-mute" aria-label="Sound"></button><button class="btn rv-skip">SKIP ANIMATION</button>';
+ document.body.appendChild(d);rvEl=d;
+ d.querySelector('.rv-skip').onclick=()=>skipRevealAnimation();
+ d.querySelector('.rv-mute').onclick=()=>{rvMuted=!rvMuted;d.querySelector('video').muted=rvMuted;rvBtn()};
+ addEventListener('keydown',e=>{if(rvEl.classList.contains('on')&&(e.key==='Escape'||e.key==='Enter'||e.key===' ')){e.preventDefault();skipRevealAnimation()}})}
+const rvBtn=()=>{rvEl.querySelector('.rv-mute').textContent=rvMuted?'🔇':'🔊'};
+function resetRevealVideo(){rvTok++;rvT.forEach(clearTimeout);rvT=[];rvSkip=null;if(!rvEl)return;
+ const v=rvEl.querySelector('video');v.onended=v.onerror=v.onplaying=null;try{v.pause()}catch(e){}
+ v.removeAttribute('src');try{v.load()}catch(e){}rvEl.classList.remove('on','ld')}
+function skipRevealAnimation(){if(rvSkip)rvSkip()}
+function playRarityReveal(p,done){const src=rarityVideo(p.type);if(!src)return done();
+ rvInit();resetRevealVideo();const tok=rvTok,v=rvEl.querySelector('video');let fin=false;
+ const end=()=>{if(fin||tok!==rvTok)return;fin=true;rvT.forEach(clearTimeout);rvT=[];rvSkip=null;
+  v.onended=v.onerror=v.onplaying=null;try{v.pause()}catch(e){}rvEl.classList.remove('on','ld');
+  done();setTimeout(()=>{if(tok===rvTok){v.removeAttribute('src');try{v.load()}catch(e){}}},450)};
+ rvSkip=end;rvBtn();v.muted=rvMuted;rvEl.classList.add('on','ld');
+ v.onplaying=()=>{if(tok!==rvTok)return;rvEl.classList.remove('ld');rvT.forEach(clearTimeout);rvT=[setTimeout(end,((v.duration||15)+3)*1000)]};
+ v.onended=end;v.onerror=end;rvT.push(setTimeout(end,12000));      /* load failure / too slow -> straight to the card */
+ v.src=src;try{v.currentTime=0}catch(e){}v.load();
+ const pr=v.play();if(pr&&pr.catch)pr.catch(err=>{if(tok!==rvTok)return;
+  if(err&&err.name==='NotAllowedError'&&!v.muted){v.muted=true;rvMuted=true;rvBtn();const p2=v.play();p2&&p2.catch&&p2.catch(end)}else end()})}
+function showPlayerReveal(r,next,skipAll){
+ ov(`<div class="flash ${r.type}">${r.type==='epic'?'EPIC FOUND':'BIG TIME FOUND'}</div><div class="reveal">${cardH(r)}</div><div style="margin-top:12px;font-weight:900">#${r.n} · ${esc(r.name)} · ${esc(r.ovr)}</div><div class="dim">${esc([r.pos,r.club,r.country].filter(Boolean).join(' · '))}</div><div class="row" style="margin-top:12px"><button class="btn" id="nx">NEXT</button><button class="btn g" id="sk">Skip</button></div>`);
+ $('#nx').onclick=next;$('#sk').onclick=skipAll}
 function reveal(res){let sk=false;const sp=res.filter(r=>r.type!=='normal');
  const summary=()=>{ov(`<div class="modal"><h2 style="margin-top:0">RESULTS</h2><div class="grid" style="grid-template-columns:repeat(${res.length>1?3:1},1fr);max-width:${res.length>1?'100%':'180px'};margin:auto">${res.map(r=>r.type==='normal'?`<div class="h"><b>#${r.n}</b>Normal</div>`:cardH(r)).join('')}</div><div class="row" style="margin-top:12px;justify-content:center"><button class="btn" data-a="close">OK</button></div></div>`);render()};
  let i=0;const step=()=>{if(sk||i>=sp.length)return summary();const r=sp[i++];
-  ov(`<div class="flash ${r.type}">${r.type==='epic'?'EPIC FOUND':'BIG TIME FOUND'}</div><div class="reveal">${cardH(r)}</div><div style="margin-top:12px;font-weight:900">#${r.n} · ${esc(r.name)} · ${esc(r.ovr)}</div><div class="row" style="margin-top:12px"><button class="btn" id="nx">NEXT</button><button class="btn g" id="sk">Skip</button></div>`);
-  $('#nx').onclick=step;$('#sk').onclick=()=>{sk=true;summary()}};
- if(!S.anim){return step()}
+  const show=()=>showPlayerReveal(r,step,()=>{sk=true;summary()});
+  S.anim&&rarityVideo(r.type)?playRarityReveal(r,show):show()};
+ if(!S.anim||sp.length)return step();
  ov(`<div class="boxart shake">📦</div><button class="btn g" id="sk0" style="margin-top:20px">Skip Animation</button>`);
  const t=setTimeout(()=>{if(!sk)step()},900);$('#sk0').onclick=()=>{sk=true;clearTimeout(t);summary()}}
 
