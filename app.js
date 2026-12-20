@@ -15,6 +15,19 @@ const obt=id=>S.hist.find(h=>h.cardId===id);
 const cardH=(o,locked)=>`<div class="card ${o.type} ${locked?'locked':''}"><div class="ovr">${esc(o.ovr)}<small>${esc(o.pos)}</small></div><div class="ph">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:'⚽'}</div><div class="nm">${esc(o.name)}</div><div class="bd">${TL[o.type]}</div></div>`;
 const pool=()=>S.box?S.box.pool:[];
 const spec=()=>pool().filter(p=>p.k==='s');
+/* ---------- Box player preview helpers ---------- */
+let pvOpen=false;const nf=()=>({s:new Set(),n:[0,0]});let fresh=nf();
+function boxSpecs(b){if(b.specs)return b.specs;                       /* all special cards this box started with (snapshots) */
+ const m=new Map();b.pool.filter(p=>p.k==='s').forEach(p=>m.set(p.snap.cardId,p.snap));
+ S.hist.filter(h=>h.box===b.name&&h.cardId).forEach(h=>{if(!m.has(h.cardId))m.set(h.cardId,h)});
+ b.specs=[...m.values()];save();return b.specs}                         /* boxes started before this feature are rebuilt once, then frozen */
+const normGot=b=>Math.max(0,b.size-boxSpecs(b).length)-b.pool.filter(p=>p.k==='n').length;
+function boxPreview(b){const sp=boxSpecs(b),rem=new Set(b.pool.filter(p=>p.k==='s').map(p=>p.snap.cardId));
+ const nT=Math.max(0,b.size-sp.length),nG=normGot(b),tot=b.size,got=tot-b.pool.length;
+ const cards=sp.map(c=>{const g=!rem.has(c.cardId);return`<div class="pv ${g?'obt':'av'}${g&&fresh.s.has(c.cardId)?' fresh':''}" data-st="${g?'obtained':'available'}">${cardH(c)}<span class="stamp">✔ OBTAINED</span><span class="pst">${g?'OBTAINED':'AVAILABLE'}</span></div>`}).join('');
+ const norm=Array.from({length:nT},(_,i)=>{const g=i<nG;return`<div class="nt ${g?'obt':''}${g&&i>=fresh.n[0]&&i<fresh.n[1]?' fresh':''}" data-st="${g?'obtained':'available'}"><b>#${i+1}</b>${g?'✔':''}<small>NORMAL</small></div>`}).join('');
+ return`<div id="pv" class="p"><h2 style="margin-top:0">BOX PLAYERS</h2><div class="stats"><div class="stat"><b id="pv-t">${tot}</b><small>TOTAL</small></div><div class="stat"><b id="pv-o">${got}</b><small>OBTAINED</small></div><div class="stat"><b id="pv-r">${b.pool.length}</b><small>REMAINING</small></div></div>
+ ${sp.length?`<h2>SPECIAL PLAYERS (${sp.length})</h2><div class="grid pg">${cards}</div>`:''}${nT?`<h2>NORMAL PLAYERS (${nT})</h2><div class="ng">${norm}</div>`:''}</div>`}
 function odds(){const N=pool().length,s=spec(),E=s.length,k=Math.min(10,N);let q=1;for(let i=0;i<k;i++){q*=(N-E-i)<=0?0:(N-E-i)/(N-i)}
  return{N,E,epic:s.filter(p=>p.snap.type==='epic').length,bt:s.filter(p=>p.snap.type==='bigtime').length,n10:N?1-q:0,k}}
 const pct=x=>(x*100).toFixed(2)+'%';
@@ -31,7 +44,7 @@ home(){const o=odds(),b=S.box,done=b?b.size-o.N:0;
 draw(){const b=S.box;if(!b)return`<div class="p">No active box. <button class="btn s" data-a="go" data-id="box">Box Settings</button></div>`;
  const N=pool().length;
  return`<div class="p hero"><div class="boxart">📦</div><h1>${esc(b.name)}</h1><div class="dim">${N} remaining · ${odds().E} special inside</div>
- <div class="row" style="justify-content:center;margin-top:12px"><button class="btn big" ${N?'':'disabled'} data-a="draw" data-id="1">DRAW ×1</button><button class="btn big b" ${N?'':'disabled'} data-a="draw" data-id="10">DRAW ×10</button></div></div>`},
+ <div class="row" style="justify-content:center;margin-top:12px"><button class="btn big" ${N?'':'disabled'} data-a="draw" data-id="1">DRAW ×1</button><button class="btn big b" ${N?'':'disabled'} data-a="draw" data-id="10">DRAW ×10</button></div><div class="row" style="justify-content:center;margin-top:10px"><button class="btn b" data-a="pv">${pvOpen?'HIDE BOX PLAYERS':'VIEW BOX PLAYERS'}</button></div></div>${pvOpen?boxPreview(b):''}`},
 coll(){const f=cf,L=S.cards.filter(c=>f==='all'||f===c.type||(f==='sel'&&S.sel.includes(c.id))||(f==='got'&&obt(c.id))||(f==='not'&&!obt(c.id)));
  const ep=S.cards.filter(c=>c.type==='epic').length,bt=S.cards.length-ep,og=S.cards.filter(c=>obt(c.id)).length;
  const sec=t=>{const l=L.filter(c=>c.type===t);return`<h2>${t==='epic'?'EPIC COLLECTION':'BIG TIME COLLECTION'} (${l.length})</h2><div class="grid">${l.map(c=>{const g=obt(c.id),on=S.sel.includes(c.id);
@@ -59,7 +72,7 @@ settings(){return`<h2>SETTINGS</h2><div class="p"><div class="row"><label style=
  <div class="dim">Independent simulation. Not affiliated with Konami or eFootball.</div>`}
 };
 const NAV=[['home','🏠','HOME'],['draw','📦','DRAW'],['coll','🃏','CARDS'],['hist','📜','HISTORY'],['box','⚙','BOX'],['odds','📊','ODDS']];
-function render(){$('#app').innerHTML=(V[S.view]||V.home)();$('#nav').innerHTML=NAV.map(([v,i,l])=>`<button class="${S.view===v?'on':''}" data-a="go" data-id="${v}"><i>${i}</i>${l}</button>`).join('')}
+function render(){$('#app').innerHTML=(V[S.view]||V.home)();if(S.view==='draw')fresh=nf();$('#nav').innerHTML=NAV.map(([v,i,l])=>`<button class="${S.view===v?'on':''}" data-a="go" data-id="${v}"><i>${i}</i>${l}</button>`).join('')}
 const ov=h=>{const o=$('#ov');o.innerHTML=h;o.classList.add('on')},close=()=>$('#ov').classList.remove('on');
 const dlg=(msg,fn,title,yes,no)=>{ov(`<div class="modal" role="dialog" aria-modal="true">${title?`<h3 class="mt">${esc(title)}</h3>`:''}<div>${esc(msg)}</div><div class="row" style="margin-top:14px"><button class="btn g" data-a="close">${esc(no||'Cancel')}</button><button class="btn r" id="yes">${esc(yes||'Confirm')}</button></div></div>`);$('#yes').onclick=()=>{close();fn()}};
 
@@ -77,9 +90,9 @@ function form(id){const c=S.cards.find(x=>x.id===id)||{type:'epic',active:true};
   if(id)Object.assign(c,d);else S.cards.push({id:uid(),...d});
   if(!d.active)S.sel=S.sel.filter(x=>x!==id);save();close();render()}}
 
-function doDraw(n){const b=S.box;n=Math.min(n,b.pool.length);const res=[];
+function doDraw(n){const b=S.box;n=Math.min(n,b.pool.length);const res=[],n0=normGot(b);
  for(let i=0;i<n;i++){const it=b.pool.splice(rnd(b.pool.length),1)[0];const e=it.k==='s'?{...it.snap}:{type:'normal'};e.n=S.hist.length+1;e.box=b.name;S.hist.push(e);res.push(e)}
- save();reveal(res)}
+ fresh={s:new Set(res.filter(r=>r.cardId).map(r=>r.cardId)),n:[n0,normGot(b)]};save();reveal(res)}
 /* ---------- Cinematic rarity reveal (Epic / Big Time videos) ---------- */
 const RV_SRC={bigtime:'bigtime.mp4',epic:'epic.mp4'};   /* relative to index.html (repo root) - works on GitHub Pages project sites */
 const rarityVideo=t=>RV_SRC[t]||null;           /* rarity comes from the card's stored type */
@@ -135,14 +148,15 @@ const A={
  del(id){dlg('Delete this card? Draw History is kept.',()=>{S.cards=S.cards.filter(x=>x.id!==id);S.sel=S.sel.filter(x=>x!==id);save();render()})},
  apply(){const sel=S.cards.filter(c=>S.sel.includes(c.id)&&c.active),t=Math.floor(+S.dt);
   if(!(t>=1))return toast('Enter a valid box size');if(sel.length>t)return toast('Box smaller than selected cards');
-  const go=()=>{S.box={name:S.dn||'Box',size:t,orig:sel.map(c=>c.id),pool:[...sel.map(c=>({k:'s',snap:snap(c)})),...Array.from({length:t-sel.length},()=>({k:'n'}))]};save();toast('Box ready');A.go('draw')};
+  const go=()=>{S.box={name:S.dn||'Box',size:t,orig:sel.map(c=>c.id),specs:sel.map(snap),pool:[...sel.map(c=>({k:'s',snap:snap(c)})),...Array.from({length:t-sel.length},()=>({k:'n'}))]};save();toast('Box ready');A.go('draw')};
   S.box&&S.box.pool.length?dlg('Replace the current box?',go):go()},
  saveBox(){S.boxes.push({id:uid(),name:S.dn||'Box',total:+S.dt,sel:[...S.sel]});save();render()},
  loadBox(id){const b=S.boxes.find(x=>x.id===id);S.dn=b.name;S.dt=b.total;S.sel=b.sel.filter(x=>S.cards.some(c=>c.id===x));save();render()},
  delBox(id){dlg('Delete saved box config?',()=>{S.boxes=S.boxes.filter(x=>x.id!==id);save();render()})},
- resetBox(){if(!S.box)return;dlg('Rebuild the current box from its original settings? History is kept.',()=>{const sp=S.box.pool.filter(p=>p.k==='s').map(p=>p.snap.cardId),all=S.box.orig||S.hist.filter(h=>h.box===S.box.name&&h.cardId).map(h=>h.cardId);
-  const ids=[...new Set([...sp,...all])].filter(x=>S.cards.some(c=>c.id===x));const sel=S.cards.filter(c=>ids.includes(c.id));
-  S.box.pool=[...sel.map(c=>({k:'s',snap:snap(c)})),...Array.from({length:Math.max(0,S.box.size-sel.length)},()=>({k:'n'}))];save();render()})},
+ resetBox(){if(!S.box)return;dlg('Rebuild the current box from its original settings? History is kept.',()=>{const b=S.box,
+  sp=boxSpecs(b).map(x=>{const c=S.cards.find(k=>k.id===x.cardId);return c?snap(c):x});
+  b.specs=sp;b.orig=sp.map(x=>x.cardId);b.pool=[...sp.map(x=>({k:'s',snap:x})),...Array.from({length:Math.max(0,b.size-sp.length)},()=>({k:'n'}))];fresh=nf();save();render()})},
+ pv(){pvOpen=!pvOpen;render();if(pvOpen){const e=$('#pv');e&&e.scrollIntoView({behavior:'smooth',block:'start'})}},
  resetAll(){dlg('Erase ALL data?',()=>{localStorage.removeItem(K);location.reload()})},
  resetHist(){if(!S.hist.length)return;dlg('Are you sure you want to permanently delete all your draw history? This action cannot be undone.',()=>{S.hist=[];hf='all';save();render();toast('Draw history has been successfully reset!')},'Reset Draw History?','Yes, Reset History','Cancel')},
  anim(){S.anim=!S.anim;save();render()},

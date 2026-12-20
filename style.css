@@ -63,3 +63,21 @@ label{font-size:11px;color:#8fa3d6}
 .rv-load{position:absolute;z-index:1;display:none;flex-direction:column;align-items:center;gap:10px;color:var(--gold);font:900 12px system-ui;letter-spacing:3px}
 #rv.ld .rv-load{display:flex}.rv-load i{width:34px;height:34px;border:3px solid #f5c54233;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---- Box player preview ---- */
+.pg{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.pv{position:relative;border-radius:14px}
+.pv .card{transition:filter .7s,opacity .7s}
+.pv.obt .card{filter:grayscale(.55) brightness(.45) blur(1.5px);opacity:.78}.pv.obt .card::after{display:none}
+.pv .stamp{display:none;position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-12deg);white-space:nowrap;z-index:2;font:900 12px system-ui;letter-spacing:1.5px;color:#7dffb5;border:2px solid #27d17f;background:#021a0ccc;border-radius:6px;padding:4px 7px}
+.pv.obt .stamp{display:block}
+.pst{display:block;text-align:center;font:800 9px system-ui;letter-spacing:2px;margin-top:4px;color:var(--green)}.pv.obt .pst{color:#8fa3d6}
+.ng{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.nt{aspect-ratio:3/4;border-radius:8px;border:1px solid #8fa3d6;background:linear-gradient(145deg,#3a4a75,#101a3c);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;gap:2px;transition:filter .7s,opacity .7s}
+.nt b{font:900 13px "Arial Black"}.nt small{font:700 7px system-ui;letter-spacing:1px;color:#9fb6ee}
+.nt.obt{filter:grayscale(.6) brightness(.5);opacity:.7;color:#7dffb5}
+.pv.fresh .card,.nt.fresh{animation:fadeo .9s ease both}
+.pv.fresh .stamp{animation:stampin .5s .6s both}
+@keyframes fadeo{from{filter:none;opacity:1}to{filter:grayscale(.55) brightness(.45) blur(1.5px);opacity:.78}}
+@keyframes stampin{from{opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(2.2)}to{opacity:1;transform:translate(-50%,-50%) rotate(-12deg) scale(1)}}
+body:has(#ov.on) .fresh,body:has(#ov.on) .fresh .card,body:has(#ov.on) .fresh .stamp,body:has(#rv.on) .fresh,body:has(#rv.on) .fresh .card{animation-play-state:paused}
