@@ -1,0 +1,116 @@
+'use strict';
+const $=s=>document.querySelector(s),K='gm_v1';
+let S={cards:[],boxes:[],box:null,hist:[],sel:[],dn:'My Box',dt:100,anim:true,view:'home'};
+try{Object.assign(S,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
+S.view='home';let cf='all',hf='all',tmpImg='';
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Storage full - use smaller images or image URLs')}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const TL={epic:'EPIC',bigtime:'BIG TIME',normal:'NORMAL'};
+if((navigator.hardwareConcurrency||4)<=2)document.body.classList.add('lite');
+function rnd(n){const lim=Math.floor(4294967296/n)*n;let x;do{x=crypto.getRandomValues(new Uint32Array(1))[0]}while(x>=lim);return x%n}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2200)}
+const snap=c=>({cardId:c.id,name:c.name,ovr:c.ovr,type:c.type,img:c.img,pos:c.pos});
+const obt=id=>S.hist.find(h=>h.cardId===id);
+const cardH=(o,locked)=>`<div class="card ${o.type} ${locked?'locked':''}"><div class="ovr">${esc(o.ovr)}<small>${esc(o.pos)}</small></div><div class="ph">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:'⚽'}</div><div class="nm">${esc(o.name)}</div><div class="bd">${TL[o.type]}</div></div>`;
+const pool=()=>S.box?S.box.pool:[];
+const spec=()=>pool().filter(p=>p.k==='s');
+function odds(){const N=pool().length,s=spec(),E=s.length,k=Math.min(10,N);let q=1;for(let i=0;i<k;i++){q*=(N-E-i)<=0?0:(N-E-i)/(N-i)}
+ return{N,E,epic:s.filter(p=>p.snap.type==='epic').length,bt:s.filter(p=>p.snap.type==='bigtime').length,n10:N?1-q:0,k}}
+const pct=x=>(x*100).toFixed(2)+'%';
+const chips=(list,cur,a)=>`<div class="chips">${list.map(([v,l])=>`<button class="${cur===v?'on':''}" data-a="${a}" data-id="${v}">${l}</button>`).join('')}</div>`;
+
+const V={
+home(){const o=odds(),b=S.box,done=b?b.size-o.N:0;
+ const feat=S.cards.filter(c=>S.sel.includes(c.id)).slice(0,3);
+ return`<div class="p hero"><h1>${b?esc(b.name):'NO BOX OPEN'}</h1><div class="dim">Premium Box Draw</div>
+ <div class="row" style="justify-content:center;margin-top:10px">${feat.map(c=>`<div style="width:90px">${cardH(c)}</div>`).join('')}</div>
+ <button class="btn big" data-a="go" data-id="${b?'draw':'box'}">${b?'OPEN BOX':'SET UP BOX'}</button></div>
+ <div class="stats">${[['Total Players',b?b.size:0],['Remaining',o.N],['Total Draws',S.hist.length],['Epic Left',o.epic],['Big Time Left',o.bt],['Obtained',new Set(S.hist.filter(h=>h.type!=='normal').map(h=>h.cardId)).size]].map(([l,v])=>`<div class="stat"><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+ <h2>BOX PROGRESS</h2><div class="bar"><i style="width:${b?done/b.size*100:0}%"></i></div><div class="dim">${b?done+' / '+b.size+' opened':'-'}</div>`},
+draw(){const b=S.box;if(!b)return`<div class="p">No active box. <button class="btn s" data-a="go" data-id="box">Box Settings</button></div>`;
+ const N=pool().length;
+ return`<div class="p hero"><div class="boxart">📦</div><h1>${esc(b.name)}</h1><div class="dim">${N} remaining · ${odds().E} special inside</div>
+ <div class="row" style="justify-content:center;margin-top:12px"><button class="btn big" ${N?'':'disabled'} data-a="draw" data-id="1">DRAW ×1</button><button class="btn big b" ${N?'':'disabled'} data-a="draw" data-id="10">DRAW ×10</button></div></div>`},
+coll(){const f=cf,L=S.cards.filter(c=>f==='all'||f===c.type||(f==='sel'&&S.sel.includes(c.id))||(f==='got'&&obt(c.id))||(f==='not'&&!obt(c.id)));
+ const ep=S.cards.filter(c=>c.type==='epic').length,bt=S.cards.length-ep,og=S.cards.filter(c=>obt(c.id)).length;
+ const sec=t=>{const l=L.filter(c=>c.type===t);return`<h2>${t==='epic'?'EPIC COLLECTION':'BIG TIME COLLECTION'} (${l.length})</h2><div class="grid">${l.map(c=>{const g=obt(c.id),on=S.sel.includes(c.id);
+ return`<div class="${on?'on-box':''}" style="border-radius:14px">${cardH(c,!c.active)}<span class="tag">${g?'✔ Draw #'+g.n:'Not obtained'} · ${c.active?'Active':'Inactive'}${c.country||c.club?' · '+esc([c.country,c.club].filter(Boolean).join(' / ')):''}</span>
+ <div class="ctl"><button class="btn s ${on?'r':''}" data-a="tsel" data-id="${c.id}">${on?'REMOVE FROM BOX':'ADD TO BOX'}</button><button class="btn s b" data-a="edit" data-id="${c.id}">Edit</button><button class="btn s g" data-a="act" data-id="${c.id}">${c.active?'Deactivate':'Activate'}</button><button class="btn s r" data-a="del" data-id="${c.id}">Delete</button></div></div>`}).join('')||'<div class="dim">Nothing here</div>'}</div>`};
+ return`<h2>MY SPECIAL PLAYER COLLECTION</h2><div class="stats">${[['Epic',ep],['Big Time',bt],['Total',S.cards.length],['In Box',S.sel.length],['Obtained',og],['Not Obtained',S.cards.length-og]].map(([l,v])=>`<div class="stat"><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+ <div class="row" style="margin:10px 0"><button class="btn" data-a="edit" data-id="">+ ADD CARD</button></div>
+ ${chips([['all','All'],['epic','Epic Only'],['bigtime','Big Time Only'],['sel','Selected for Box'],['got','Obtained'],['not','Not Obtained']],f,'cf')}${sec('epic')}${sec('bigtime')}`},
+hist(){const L=S.hist.filter(h=>hf==='all'||(hf==='sp'?h.type!=='normal':h.type==='normal'));
+ return`<h2>DRAW HISTORY (${S.hist.length})</h2>${chips([['all','All'],['sp','Epic / Big Time'],['n','Normal']],hf,'hf')}<div class="hg">${L.map(h=>h.type==='normal'?`<div class="h"><b>#${h.n}</b>Normal</div>`:`<div class="h ${h.type}"><b>#${h.n}</b>${esc(h.name)}<br>${esc(h.ovr)}<br>${TL[h.type]}</div>`).join('')||'<div class="dim">No draws yet</div>'}</div>`},
+box(){const act=S.cards.filter(c=>c.active);
+ return`<h2>BOX SETTINGS</h2><div class="p"><label>Box name</label><input data-b="dn" value="${esc(S.dn)}"><label>Total players in box</label><input type="number" min="1" data-b="dt" value="${S.dt}">
+ <label>Special cards selected: ${S.sel.length} (select in Collection → ADD TO BOX, or tap here)</label>
+ <div class="chips" style="flex-wrap:wrap">${act.map(c=>`<button class="${S.sel.includes(c.id)?'on':''}" data-a="tsel" data-id="${c.id}">${esc(c.name)} ${esc(c.ovr)} ${TL[c.type]}</button>`).join('')||'<span class="dim">Add cards in Collection first</span>'}</div>
+ <div class="row"><button class="btn" data-a="apply">START BOX</button><button class="btn b" data-a="saveBox">Save Config</button></div></div>
+ <h2>SAVED BOXES</h2>${S.boxes.map(b=>`<div class="p row"><div style="flex:1">${esc(b.name)}<br><span class="dim">${b.total} players / ${b.sel.length} special</span></div><button class="btn s b" data-a="loadBox" data-id="${b.id}">Load</button><button class="btn s r" data-a="delBox" data-id="${b.id}">Delete</button></div>`).join('')||'<div class="dim">None saved</div>'}
+ ${S.box?`<h2>ACTIVE BOX</h2><div class="p">${esc(S.box.name)} - ${pool().length}/${S.box.size} left <button class="btn s r" data-a="resetBox">Reset Box</button></div>`:''}`},
+odds(){const o=odds();if(!S.box)return`<div class="p">No active box.</div>`;
+ return`<h2>PROBABILITY</h2><div class="stats">${[['Remaining',o.N],['Special left',o.E],['Box opened',pct((S.box.size-o.N)/S.box.size)],['Any Epic next draw',pct(o.N?o.epic/o.N:0)],['Any Big Time',pct(o.N?o.bt/o.N:0)],['≥1 special in next '+o.k,pct(o.n10)]].map(([l,v])=>`<div class="stat"><b style="font-size:15px">${v}</b><small>${l}</small></div>`).join('')}</div>
+ <h2>PER CARD (next draw)</h2>${spec().map(p=>`<div class="p row"><div style="flex:1">${esc(p.snap.name)} ${esc(p.snap.ovr)} · ${TL[p.snap.type]}</div><b>${pct(1/o.N)}</b></div>`).join('')||'<div class="dim">No specials left</div>'}
+ <div class="dim">Exact sampling without replacement: every remaining player has probability 1/N; P(≥1 in next k) = 1 − C(N−E,k)/C(N,k).</div>`},
+settings(){return`<h2>SETTINGS</h2><div class="p"><div class="row"><label style="flex:1">Reveal animations</label><button class="btn s ${S.anim?'':'g'}" data-a="anim">${S.anim?'ON':'OFF'}</button></div></div>
+ <div class="p"><div class="row"><button class="btn b" data-a="backup">Backup JSON</button><label class="btn g" style="display:inline-block">Restore<input type="file" accept=".json" id="rf" hidden></label></div></div>
+ <div class="p row"><button class="btn r" data-a="resetBox">Reset current box</button><button class="btn r" data-a="resetAll">Reset all data</button></div>
+ <div class="dim">Independent simulation. Not affiliated with Konami or eFootball.</div>`}
+};
+const NAV=[['home','🏠','HOME'],['draw','📦','DRAW'],['coll','🃏','CARDS'],['hist','📜','HISTORY'],['box','⚙','BOX'],['odds','📊','ODDS']];
+function render(){$('#app').innerHTML=(V[S.view]||V.home)();$('#nav').innerHTML=NAV.map(([v,i,l])=>`<button class="${S.view===v?'on':''}" data-a="go" data-id="${v}"><i>${i}</i>${l}</button>`).join('')}
+const ov=h=>{const o=$('#ov');o.innerHTML=h;o.classList.add('on')},close=()=>$('#ov').classList.remove('on');
+const dlg=(msg,fn)=>{ov(`<div class="modal">${esc(msg)}<div class="row" style="margin-top:12px"><button class="btn r" id="yes">Confirm</button><button class="btn g" data-a="close">Cancel</button></div></div>`);$('#yes').onclick=()=>{close();fn()}};
+
+function form(id){const c=S.cards.find(x=>x.id===id)||{type:'epic',active:true};tmpImg=c.img||'';
+ ov(`<div class="modal"><h2 style="margin-top:0">${id?'EDIT':'ADD'} CARD</h2>
+ <label>Player name</label><input id="fn" value="${esc(c.name)}"><label>OVR</label><input id="fo" type="number" value="${esc(c.ovr)}">
+ <label>Card type</label><select id="ft"><option value="epic" ${c.type==='epic'?'selected':''}>Epic</option><option value="bigtime" ${c.type==='bigtime'?'selected':''}>Big Time</option></select>
+ <label>Image URL</label><input id="fu" value="${esc(c.img&&c.img.startsWith('data:')?'':c.img)}" placeholder="https://..."><label>…or upload</label><input id="fi" type="file" accept="image/*">
+ <label>Position</label><input id="fp" value="${esc(c.pos)}" placeholder="CF, SS, AMF…"><label>Country</label><input id="fc" value="${esc(c.country)}"><label>Club</label><input id="fb" value="${esc(c.club)}">
+ <label>Status</label><select id="fs"><option value="1">Active</option><option value="0" ${c.active===false?'selected':''}>Inactive</option></select>
+ <div class="row"><button class="btn" id="sv">SAVE CARD</button><button class="btn g" data-a="close">Cancel</button></div></div>`);
+ $('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,320/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);tmpImg=cv.toDataURL('image/jpeg',.8);$('#fu').value=''};im.src=URL.createObjectURL(f)};
+ $('#sv').onclick=()=>{const name=$('#fn').value.trim(),ovr=+$('#fo').value;if(!name||!(ovr>0))return toast('Name and OVR required');
+  const d={name,ovr,type:$('#ft').value,img:$('#fu').value.trim()||tmpImg,pos:$('#fp').value.trim(),country:$('#fc').value.trim(),club:$('#fb').value.trim(),active:$('#fs').value==='1'};
+  if(id)Object.assign(c,d);else S.cards.push({id:uid(),...d});
+  if(!d.active)S.sel=S.sel.filter(x=>x!==id);save();close();render()}}
+
+function doDraw(n){const b=S.box;n=Math.min(n,b.pool.length);const res=[];
+ for(let i=0;i<n;i++){const it=b.pool.splice(rnd(b.pool.length),1)[0];const e=it.k==='s'?{...it.snap}:{type:'normal'};e.n=S.hist.length+1;e.box=b.name;S.hist.push(e);res.push(e)}
+ save();reveal(res)}
+function reveal(res){let sk=false;const sp=res.filter(r=>r.type!=='normal');
+ const summary=()=>{ov(`<div class="modal"><h2 style="margin-top:0">RESULTS</h2><div class="grid" style="grid-template-columns:repeat(${res.length>1?3:1},1fr);max-width:${res.length>1?'100%':'180px'};margin:auto">${res.map(r=>r.type==='normal'?`<div class="h"><b>#${r.n}</b>Normal</div>`:cardH(r)).join('')}</div><div class="row" style="margin-top:12px;justify-content:center"><button class="btn" data-a="close">OK</button></div></div>`);render()};
+ let i=0;const step=()=>{if(sk||i>=sp.length)return summary();const r=sp[i++];
+  ov(`<div class="flash ${r.type}">${r.type==='epic'?'EPIC FOUND':'BIG TIME FOUND'}</div><div class="reveal">${cardH(r)}</div><div style="margin-top:12px;font-weight:900">#${r.n} · ${esc(r.name)} · ${esc(r.ovr)}</div><div class="row" style="margin-top:12px"><button class="btn" id="nx">NEXT</button><button class="btn g" id="sk">Skip</button></div>`);
+  $('#nx').onclick=step;$('#sk').onclick=()=>{sk=true;summary()}};
+ if(!S.anim){return step()}
+ ov(`<div class="boxart shake">📦</div><button class="btn g" id="sk0" style="margin-top:20px">Skip Animation</button>`);
+ const t=setTimeout(()=>{if(!sk)step()},900);$('#sk0').onclick=()=>{sk=true;clearTimeout(t);summary()}}
+
+const A={
+ go(id){close();S.view=id;render();scrollTo(0,0)},close,cf(v){cf=v;render()},hf(v){hf=v;render()},
+ edit:form,draw:id=>doDraw(+id),
+ tsel(id){const i=S.sel.indexOf(id);i<0?S.sel.push(id):S.sel.splice(i,1);save();render()},
+ act(id){const c=S.cards.find(x=>x.id===id);c.active=!c.active;if(!c.active)S.sel=S.sel.filter(x=>x!==id);save();render()},
+ del(id){dlg('Delete this card? Draw History is kept.',()=>{S.cards=S.cards.filter(x=>x.id!==id);S.sel=S.sel.filter(x=>x!==id);save();render()})},
+ apply(){const sel=S.cards.filter(c=>S.sel.includes(c.id)&&c.active),t=Math.floor(+S.dt);
+  if(!(t>=1))return toast('Enter a valid box size');if(sel.length>t)return toast('Box smaller than selected cards');
+  const go=()=>{S.box={name:S.dn||'Box',size:t,pool:[...sel.map(c=>({k:'s',snap:snap(c)})),...Array.from({length:t-sel.length},()=>({k:'n'}))]};save();toast('Box ready');A.go('draw')};
+  S.box&&S.box.pool.length?dlg('Replace the current box?',go):go()},
+ saveBox(){S.boxes.push({id:uid(),name:S.dn||'Box',total:+S.dt,sel:[...S.sel]});save();render()},
+ loadBox(id){const b=S.boxes.find(x=>x.id===id);S.dn=b.name;S.dt=b.total;S.sel=b.sel.filter(x=>S.cards.some(c=>c.id===x));save();render()},
+ delBox(id){dlg('Delete saved box config?',()=>{S.boxes=S.boxes.filter(x=>x.id!==id);save();render()})},
+ resetBox(){if(!S.box)return;dlg('Rebuild the current box from its original settings? History is kept.',()=>{const sp=S.box.pool.filter(p=>p.k==='s').map(p=>p.snap.cardId),all=S.hist.filter(h=>h.box===S.box.name&&h.cardId).map(h=>h.cardId);
+  const ids=[...new Set([...sp,...all])].filter(x=>S.cards.some(c=>c.id===x));const sel=S.cards.filter(c=>ids.includes(c.id));
+  S.box.pool=[...sel.map(c=>({k:'s',snap:snap(c)})),...Array.from({length:Math.max(0,S.box.size-sel.length)},()=>({k:'n'}))];save();render()})},
+ resetAll(){dlg('Erase ALL data?',()=>{localStorage.removeItem(K);location.reload()})},
+ anim(){S.anim=!S.anim;save();render()},
+ backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='gamingmeraz-backup.json';a.click()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset.id)});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.b){S[t.dataset.b]=t.type==='number'?+t.value:t.value;save()}
+ if(t.id==='rf'){const f=t.files[0];if(!f)return;f.text().then(x=>{try{const d=JSON.parse(x);if(!Array.isArray(d.cards))throw 0;S=Object.assign(S,d);S.view='settings';save();render();toast('Restored')}catch(_){toast('Invalid backup')}})}});
+render();
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}));
